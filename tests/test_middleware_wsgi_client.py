@@ -88,6 +88,13 @@ def test_post_json(wsgi_client: SyncClient):
     assert json.loads(data["body"]) == request_data
 
 
+def test_post_sets_content_length(wsgi_client: SyncClient):
+    response = wsgi_client.post("/echo").body_text("hello").build().send()
+    data = response.json()
+    assert ["content-length", "5"] in data["headers"]
+    assert data["body"] == "hello"
+
+
 def test_put_json(wsgi_client: SyncClient):
     response = wsgi_client.put("/echo").body_json({"name": "Jane Doe"}).build().send()
     assert response.status == 200
