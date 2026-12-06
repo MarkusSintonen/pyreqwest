@@ -88,6 +88,7 @@ class WSGITestMiddleware:
 
     def _request_to_wsgi_environ(self, request: Request) -> dict[str, Any]:
         url = request.url
+        wsgi_input = self._wsgi_input(request)
         environ: dict[str, Any] = {
             "REQUEST_METHOD": request.method.upper(),
             "SCRIPT_NAME": "",
@@ -98,7 +99,7 @@ class WSGITestMiddleware:
             "SERVER_PROTOCOL": "HTTP/1.1",
             "wsgi.version": (1, 0),
             "wsgi.url_scheme": url.scheme or "http",
-            "wsgi.input": self._wsgi_input(request),
+            "wsgi.input": wsgi_input,
             "wsgi.errors": io.StringIO(),
             "wsgi.multithread": False,
             "wsgi.multiprocess": False,
@@ -116,6 +117,10 @@ class WSGITestMiddleware:
             environ["CONTENT_TYPE"] = environ.pop("HTTP_CONTENT_TYPE")
         if "HTTP_CONTENT_LENGTH" in environ:
             environ["CONTENT_LENGTH"] = environ.pop("HTTP_CONTENT_LENGTH")
+        elif body_length := wsgi_input.getbuffer().nbytes:
+            # The client adds Content-Length only when it sends the request, and WSGI
+            # apps (Werkzeug, Django) read at most CONTENT_LENGTH bytes of the body.
+            environ["CONTENT_LENGTH"] = str(body_length)
 
         if self._scope_update is not None:
             self._scope_update(environ, request)
