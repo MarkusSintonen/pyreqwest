@@ -103,11 +103,8 @@ async def test_context(echo_server: SubprocessServer):
 
 async def test_timeout(echo_server: SubprocessServer):
     async with (
-        ClientBuilder().timeout(timedelta(seconds=3.0)).build() as client,
-        httpx.AsyncClient(
-            transport=HttpxTransport(client),
-            timeout=httpx.Timeout(timeout=0.1),  # Respects httpx req timeout
-        ) as httpx_client,
+        ClientBuilder().timeout(timedelta(seconds=0.1)).build() as client,
+        httpx.AsyncClient(transport=HttpxTransport(client)) as httpx_client,
     ):
         with pytest.raises(httpx.TimeoutException):
             await httpx_client.get(str(echo_server.url.with_query({"sleep_start": 2.0})))
@@ -228,11 +225,8 @@ def test_sync_context(echo_server: SubprocessServer):
 
 def test_sync_timeout(echo_server: SubprocessServer):
     with (
-        SyncClientBuilder().timeout(timedelta(seconds=3.0)).build() as client,
-        httpx.Client(
-            transport=SyncHttpxTransport(client),
-            timeout=httpx.Timeout(timeout=0.1),  # Respects httpx req timeout
-        ) as httpx_client,
+        SyncClientBuilder().timeout(timedelta(seconds=0.1)).build() as client,
+        httpx.Client(transport=SyncHttpxTransport(client)) as httpx_client,
         pytest.raises(httpx.TimeoutException),
     ):
         httpx_client.get(str(echo_server.url.with_query({"sleep_start": 2.0})))

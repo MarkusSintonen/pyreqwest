@@ -1,4 +1,3 @@
-from datetime import timedelta
 from typing import TypeVar
 
 import httpx
@@ -43,13 +42,6 @@ def _request_timeout(timeout: dict[str, float | None]) -> float:
 def map_extensions(builder: T, request: httpx.Request) -> T:
     if not (ext := request.extensions):
         return builder
-
-    # Handle timeout
-    # reqwest differs https://docs.rs/reqwest/latest/reqwest/struct.RequestBuilder.html#method.timeout
-    # For more granular control, users should configure the pyreqwest.Client directly.
-    if isinstance(timeout := ext.get("timeout"), dict) and (total := _request_timeout(timeout)) > 0:
-        builder = builder.timeout(timedelta(seconds=total))
-
     return builder.extensions(ext)
 
 
