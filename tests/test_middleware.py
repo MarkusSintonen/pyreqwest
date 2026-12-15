@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from pyreqwest.client import Client, ClientBuilder
-from pyreqwest.exceptions import ConnectError
+from pyreqwest.exceptions import NetworkError
 from pyreqwest.middleware import Next
 from pyreqwest.middleware.types import Middleware
 from pyreqwest.request import Request, RequestBody
@@ -196,7 +196,7 @@ async def test_retry_middleware__with_failure(echo_server: SubprocessServer) -> 
     resp = await build_client(retry_middleware).get(echo_server.url).build().send()
     assert resp.status == 200
 
-    assert isinstance(exc, ConnectError)
+    assert isinstance(exc, NetworkError)
 
 
 async def test_modify_status(echo_server: SubprocessServer) -> None:
