@@ -1,8 +1,8 @@
-use crate::exceptions::BodyDecodeError;
 use crate::exceptions::exceptions::{
     BuilderError, ConnectError, ConnectTimeoutError, DecodeError, ReadError, ReadTimeoutError, RedirectError,
     RequestError, WriteError, WriteTimeoutError,
 };
+use crate::exceptions::{BodyDecodeError, NetworkError, RequestTimeoutError};
 use pyo3::{PyErr, Python};
 use regex::RegexSet;
 use std::error::Error;
@@ -27,8 +27,10 @@ fn inner_map_io_error(e: reqwest::Error, kind: ErrorKind) -> PyErr {
                 ErrorKind::Send => WriteTimeoutError::from_causes("request body timeout", causes),
                 ErrorKind::Read => ReadTimeoutError::from_causes("response body timeout", causes),
             }
-        } else {
+        } else if is_connect_error(&e) {
             ConnectTimeoutError::from_causes("connection timeout", causes)
+        } else {
+            RequestTimeoutError::from_causes("request timeout", causes)
         }
     } else if is_connect_error(&e) {
         if is_body_error(&e) {
@@ -47,6 +49,15 @@ fn inner_map_io_error(e: reqwest::Error, kind: ErrorKind) -> PyErr {
         }
     } else if e.is_redirect() {
         RedirectError::from_causes("error following redirect", causes)
+    } else if is_io_error(&e) {
+        if is_body_error(&e) {
+            match kind {
+                ErrorKind::Send => WriteError::from_causes("request body connection error", causes),
+                ErrorKind::Read => ReadError::from_causes("response body connection error", causes),
+            }
+        } else {
+            NetworkError::from_causes("network error", causes)
+        }
     } else if e.is_builder() {
         BuilderError::from_causes("builder error", causes)
     } else {
@@ -79,11 +90,31 @@ fn inner_py_err(err: &(dyn Error + 'static)) -> Option<PyErr> {
 }
 
 fn is_timeout_error(err: &reqwest::Error) -> bool {
-    err.is_timeout() || error_causes_matches(err, &TIMEOUT_ERROR_PATTERN)
+    if err.is_timeout() {
+        return true;
+    }
+    for e in error_causes_iter(err) {
+        if TIMEOUT_ERROR_PATTERN.is_match(&e.to_string()) {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_connect_error(err: &reqwest::Error) -> bool {
-    err.is_connect() || error_causes_matches(err, &CONNECTION_ERROR_PATTERN)
+    err.is_connect()
+}
+
+fn is_io_error(err: &reqwest::Error) -> bool {
+    for e in error_causes_iter(err) {
+        if e.downcast_ref::<std::io::Error>().is_some()
+            || e.downcast_ref::<hyper::Error>()
+                .is_some_and(|e| e.is_incomplete_message())
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_decode_error(err: &reqwest::Error) -> bool {
@@ -107,33 +138,6 @@ fn is_body_error(err: &reqwest::Error) -> bool {
     }
     false
 }
-
-fn error_causes_matches(err: &reqwest::Error, pattern: &RegexSet) -> bool {
-    error_causes_iter(err).any(|e| pattern.is_match(&e.to_string()))
-}
-
-// Reqwest does not provide a good way to exhaustively check for connection errors.
-// Its "err.is_connect" check is not good enough. Neither are hypers checks.
-static CONNECTION_ERROR_PATTERN: LazyLock<RegexSet> = LazyLock::new(|| {
-    #[allow(clippy::expect_used)]
-    RegexSet::new([
-        r"(?i)connection error",
-        r"(?i)connection(.*) closed",
-        r"(?i)connection refused",
-        r"(?i)connection reset",
-        r"(?i)connection aborted",
-        r"(?i)host unreachable",
-        r"(?i)network unreachable",
-        r"(?i)not connected",
-        r"(?i)address in use",
-        r"(?i)address not available",
-        r"(?i)network down",
-        r"(?i)broken pipe",
-        r"(?i)unexpected end of file",
-        r"(?i)unexpected eof",
-    ])
-    .expect("invalid connection error regex")
-});
 
 static TIMEOUT_ERROR_PATTERN: LazyLock<RegexSet> = LazyLock::new(|| {
     #[allow(clippy::expect_used)]

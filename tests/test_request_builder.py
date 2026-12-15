@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 import trustme
 from pyreqwest.client import Client, ClientBuilder
-from pyreqwest.exceptions import BuilderError, ConnectTimeoutError, StatusError
+from pyreqwest.exceptions import BuilderError, RequestTimeoutError, StatusError
 from pyreqwest.http import HeaderMap
 from pyreqwest.request import RequestBuilder
 from pyreqwest.types import FormParams, QueryParams
@@ -172,7 +172,7 @@ async def test_timeout(client: Client, echo_server: SubprocessServer, server_sle
 
     req = client.get(url).timeout(timedelta(seconds=timeout)).build()
     if server_sleep and server_sleep > 0.05:
-        with pytest.raises(ConnectTimeoutError):
+        with pytest.raises(RequestTimeoutError):
             await req.send()
     else:
         assert await req.send()

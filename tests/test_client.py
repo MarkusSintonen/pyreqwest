@@ -1,6 +1,9 @@
 import asyncio
 import json
+import socket
+import struct
 import tomllib
+from asyncio import StreamReader, StreamWriter
 from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
@@ -19,10 +22,12 @@ from pyreqwest.exceptions import (
     ConnectError,
     ConnectTimeoutError,
     DecodeError,
+    NetworkError,
     PoolTimeoutError,
     ReadError,
     ReadTimeoutError,
     RedirectError,
+    RequestTimeoutError,
     StatusError,
 )
 from pyreqwest.http import HeaderMap, Url
@@ -144,9 +149,15 @@ async def test_timeout(echo_server: SubprocessServer, timeout_value: float | Non
     async with builder.build() as client:
         req = client.get(url).build()
         if timeout_value and timeout_value < 0.2 and timeout_kind != "connect":
-            exc = ConnectTimeoutError if sleep_kind == "sleep_start" else ReadTimeoutError
+            if sleep_kind == "sleep_start" and timeout_kind == "connect":
+                exc: type[Exception] = ConnectTimeoutError
+            elif sleep_kind == "sleep_start":
+                exc = RequestTimeoutError
+            else:
+                exc = ReadTimeoutError
             with pytest.raises(exc) as e:
                 await req.send()
+            assert type(e.value) is exc
             assert isinstance(e.value, TimeoutError)
         else:
             await req.send()
@@ -173,9 +184,12 @@ async def test_connection_failure__while_client_send(echo_server: SubprocessServ
 
     async with ClientBuilder().error_for_status(True).build() as client:
         req = client.post(echo_server.url).body_stream(stream_gen()).build()
-        with pytest.raises(ConnectError, match="connection error"):
+        with pytest.raises(NetworkError, match="network error") as e:
             await req.send()
         assert killed
+        assert e.value.details and {"message": "connection closed before message completed"} in (
+            e.value.details["causes"] or []
+        )
 
 
 async def test_connection_failure__while_client_read(echo_body_parts_server: SubprocessServer):
@@ -201,6 +215,37 @@ async def test_connection_failure__while_client_read(echo_body_parts_server: Sub
         assert e.value.details and {"message": "error reading a body from connection"} in (
             e.value.details["causes"] or []
         )
+
+
+# https://github.com/MarkusSintonen/pyreqwest/issues/64
+@pytest.mark.parametrize(
+    ("case", "expected"), [("close", NetworkError), ("reset", NetworkError), ("slow", RequestTimeoutError)]
+)
+async def test_inexact_error_cases(case: str, expected: type[Exception]):
+    timeout = 0.5
+    sleep = 1
+
+    async def handle(reader: StreamReader, writer: StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        length = next(
+            int(line.split(b":", 1)[1]) for line in head.split(b"\r\n") if line.lower().startswith(b"content-length:")
+        )
+        await reader.readexactly(length)
+        if case == "slow":
+            await asyncio.sleep(sleep)
+        elif case == "reset":
+            writer.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    try:
+        port = server.sockets[0].getsockname()[1]
+        async with ClientBuilder().error_for_status(True).timeout(timedelta(seconds=timeout)).build() as client:
+            with pytest.raises(expected) as e:
+                await client.post(f"http://127.0.0.1:{port}/").body_json({"a": 1}).build().send()
+            assert type(e.value) is expected
+    finally:
+        server.close()
 
 
 @pytest.mark.skipif(IS_CI and IS_OSX, reason="Does not work on GHA macOS runners")

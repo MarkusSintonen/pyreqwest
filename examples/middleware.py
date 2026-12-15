@@ -11,7 +11,7 @@ from datetime import timedelta
 from typing import Self
 
 from pyreqwest.client import ClientBuilder
-from pyreqwest.exceptions import ConnectTimeoutError
+from pyreqwest.exceptions import RequestTimeoutError
 from pyreqwest.middleware import Next
 from pyreqwest.middleware.types import Middleware
 from pyreqwest.request import Request, RequestBody
@@ -89,7 +89,7 @@ def build_retry_middleware(max_retries: int = 2, simulate_success: bool = True) 
 
             try:
                 return await next_handler.run(request)
-            except ConnectTimeoutError:
+            except RequestTimeoutError:
                 if retries >= max_retries:
                     raise
                 request = request_copy
