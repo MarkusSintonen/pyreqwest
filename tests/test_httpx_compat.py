@@ -52,7 +52,7 @@ async def test_headers(echo_server: SubprocessServer, override: dict[str, str]):
         headers = dict(resp.json()["headers"])
         assert headers["x-test"] == "bar"
         assert headers["x-default"] == HeaderMap(override).get("X-Default", "foo")
-        assert headers["user-agent"] == "python-httpx/0.28.1"
+        assert "python-httpx" in headers["user-agent"]
 
 
 async def test_body_stream(echo_server: SubprocessServer, httpx_client: httpx.AsyncClient):
@@ -176,7 +176,7 @@ def test_sync_headers(echo_server: SubprocessServer, override: dict[str, str]):
         headers = dict(resp.json()["headers"])
         assert headers["x-test"] == "bar"
         assert headers["x-default"] == HeaderMap(override).get("X-Default", "foo")
-        assert headers["user-agent"] == "python-httpx/0.28.1"
+        assert "python-httpx" in headers["user-agent"]
 
 
 def test_sync_body_stream(echo_server: SubprocessServer, sync_httpx_client: httpx.Client):

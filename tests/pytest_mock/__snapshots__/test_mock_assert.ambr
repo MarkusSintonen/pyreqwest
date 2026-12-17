@@ -7,7 +7,7 @@
     Differing items:
     {'body': '{"user":{"name":"Jane","role":"user"}}'} != {'body': '{"user":{"name":"John","role":"admin"}}'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'body': '{"user":{"name":"John","role":"admin"}}',
     ?                                ^^           ^^^^^
@@ -24,7 +24,7 @@
     Differing items:
     {'custom': 'No match with request {\'method\': \'POST\', \'url\': \'http://api.example.invalid/admin\', \'path\': \'/admin\', \'query\': None, \'headers\': \'Content-Type: application/json\', \'body\': \'{"action":"view","role":"user"}\'}'} != {'custom': 'Custom matcher: is_admin_request'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'custom': 'Custom matcher: is_admin_request',
     +     'custom': "No match with request {'method': 'POST', 'url': "
@@ -42,7 +42,7 @@
     Differing items:
     {'path': '/different'} != {'path': '/test'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'path': '/test',
     ?               ^ ^
@@ -61,7 +61,7 @@
     {'headers': None} != {'headers': 'Authorization: Bearer token123'}
     {'method': 'GET'} != {'method': 'POST'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'method': 'POST',
     ?                ^^^
@@ -82,7 +82,7 @@
     Differing items:
     {'path': '/different/7'} != {'path': '/specific'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'path': '/specific',
     +     'path': '/different/7',
@@ -100,7 +100,7 @@
     Differing items:
     {'query': 'filter=inactive'} != {'query': 'filter=active'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'query': 'filter=active',
     +     'query': 'filter=inactive',
@@ -122,7 +122,7 @@
     {'path': '/users/abc'} != {'path': '/users/\\d+ (regex)'}
     {'query': None} != {'query': '.*token=\\w+.* (regex)'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'path': '/users/\\d+ (regex)',
     -     'query': '.*token=\\w+.* (regex)',
@@ -145,7 +145,7 @@
     Differing items:
     {'path': '/posts'} != {'path': '/users'}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     -     'path': '/users',
     ?               ^ ^^
@@ -165,7 +165,7 @@
     Differing items:
     {'query': 'values=admin'} != {'query': "IsPartialDict(values=IsInstance(<class 'list'>) & Contains('admin', 'user'))"}
     
-    Full diff:
+    Full diff: (-: missing in left side, +: extra in left side)
       {
     +     'query': 'values=admin',
     -     'query': "IsPartialDict(values=IsInstance(<class 'list'>) & Contains('admin', "
